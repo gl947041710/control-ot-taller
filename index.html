@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Control de tiempo de traslado de OT</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+
+body{font-family:Arial;background:#f4f6f9;margin:20px;}
+
+h1{color:#2c3e50;text-align:center;}
+
+.autor{font-size:12px;color:#555;margin-bottom:10px;text-align:center;}
+
+.card{background:white;padding:20px;border-radius:10px;margin-bottom:20px;box-shadow:0px 2px 5px rgba(0,0,0,0.1);}
+
+.instrucciones{font-size:13px;background:#eef2f7;padding:10px;border-radius:6px;margin-bottom:15px;}
+
+input,select{padding:8px;margin:5px;border:1px solid #ccc;border-radius:5px;}
+
+button{padding:8px 12px;border:none;border-radius:5px;cursor:pointer;}
+
+.iniciar{background:#28a745;color:white;}
+
+.finalizar{background:#dc3545;color:white;}
+
+.exportar{background:#007bff;color:white;margin-top:10px;}
+
+.kpi-container{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;}
+
+.kpi{background:white;padding:15px;border-radius:8px;text-align:center;box-shadow:0px 2px 5px rgba(0,0,0,0.1);}
+
+.kpi h2{margin:0;font-size:26px;}
+
+table{width:100%;border-collapse:collapse;background:white;}
+
+th{background:#2c3e50;color:white;padding:10px;}
+
+td{padding:10px;border-bottom:1px solid #eee;text-align:center;}
+
+.semaforo{font-size:20px;}
+
+#loginBox{
+max-width:350px;
+margin:auto;
+margin-top:120px;
+text-align:center;
+background:white;
+padding:30px;
+border-radius:10px;
+box-shadow:0px 2px 10px rgba(0,0,0,0.2);
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+
+<div id="loginBox">
+
+<h2>Ingreso al Sistema OT</h2>
+
+<input id="email" placeholder="Usuario"><br>
+
+<input id="password" type="password" placeholder="Contraseña"><br><br>
+
+<button onclick="login()">Ingresar</button>
+
+<p id="loginError" style="color:red"></p>
+
+</div>
+
+<!-- SISTEMA -->
+
+<div id="app" style="display:none">
+
+<h1>Control de tiempo de traslado de OT</h1>
+
+<div class="autor">Elaborado por: Luis Canales</div>
+
+<div class="kpi-container">
+
+<div class="kpi">
+OT EN TRASLADO
+<h2 id="kpiTranscurso">0</h2>
+</div>
+
+<div class="kpi">
+FINALIZADAS HOY
+<h2 id="kpiFinalizadas">0</h2>
+</div>
+
+<div class="kpi">
+TIEMPO PROMEDIO
+<h2 id="kpiPromedio">0</h2>
+</div>
+
+<div class="kpi">
+FUERA DE TIEMPO
+<h2 id="kpiFuera">0</h2>
+</div>
+
+</div>
+
+<div class="card">
+
+<div class="instrucciones">
+
+<b>Indicaciones:</b><br>
+
+Asesor de servicio: Ingresar datos y dar <b>INICIAR</b> una vez dejada la OT en Almacén.<br>
+
+Taller: Dar <b>FINALIZAR</b> una vez la OT llegue a taller.<br>
+
+Tiempo máximo esperado: <b>15 minutos</b>
+
+</div>
+
+<h3>Registrar OT</h3>
+
+<input id="ot" placeholder="OT">
+
+<input id="placa" placeholder="Placa" style="text-transform:uppercase">
+
+<input id="asesor" placeholder="Asesor" style="text-transform:uppercase">
+
+<select id="tipoOT">
+
+<option value="">Seleccionar Tipo OT</option>
+
+<option value="DIAGNOSTICO">DIAGNOSTICO</option>
+
+<option value="PYP">PYP</option>
+
+<option value="MANTENIMIENTO">MANTENIMIENTO</option>
+
+<option value="RECALL FORD">RECALL FORD</option>
+
+<option value="MECANICA">MECANICA</option>
+
+<option value="RE TRABAJO">RE TRABAJO</option>
+
+<option value="PDI">PDI</option>
+
+<option value="GARANTIA FORD">GARANTÍA FORD</option>
+
+</select>
+
+<button class="iniciar" onclick="iniciarOT()">INICIAR OT</button>
+
+</div>
+
+<div class="card">
+
+<h3>Visualizar OTs</h3>
+
+<b>Filtrar tabla por rango de fechas:</b><br>
+
+Desde <input type="date" id="tablaFechaInicio" onchange="renderTablaConFiltro()">
+
+Hasta <input type="date" id="tablaFechaFin" onchange="renderTablaConFiltro()">
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>OT</th>
+<th>Placa</th>
+<th>Asesor</th>
+<th>Tipo OT</th>
+<th>Fecha</th>
+<th>Hora Inicio</th>
+<th>Hora Fin</th>
+<th>Tiempo</th>
+<th>Semáforo</th>
+<th>Estado</th>
+<th>Acción</th>
+<th>Eliminar</th>
+
+</tr>
+
+</thead>
+
+<tbody id="tablaOT"></tbody>
+
+</table>
+
+</div>
+
+<div class="card">
+
+<h3>Exportar OTs</h3>
+
+<b>Filtrar exportación por rango de fechas:</b><br>
+
+Desde <input type="date" id="exportFechaInicio">
+
+Hasta <input type="date" id="exportFechaFin">
+
+<button class="exportar" onclick="exportarExcel()">EXPORTAR A EXCEL</button>
+
+</div>
+
+</div>
+
+<!-- FIREBASE -->
+
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+
+<script>
+
+const firebaseConfig={
+apiKey:"AIzaSyBaMi_tW_EG6pXu0ztRQLDDUgsNzLmZbvU",
+authDomain:"control-ot-taller-df60c.firebaseapp.com",
+projectId:"control-ot-taller-df60c",
+storageBucket:"control-ot-taller-df60c.firebasestorage.app",
+messagingSenderId:"203231579904",
+appId:"1:203231579904:web:3763b640ba0ce8b1eb2de5",
+measurementId:"G-38K6N3Q50X"
+};
+
+firebase.initializeApp(firebaseConfig)
+
+const db=firebase.firestore()
+const auth=firebase.auth()
+
+let ots=[]
+
+function login(){
+
+let email=document.getElementById("email").value
+let password=document.getElementById("password").value
+
+auth.signInWithEmailAndPassword(email,password)
+
+.then(()=>{
+
+document.getElementById("loginBox").style.display="none"
+document.getElementById("app").style.display="block"
+
+})
+
+.catch(()=>{
+
+document.getElementById("loginError").innerText="Usuario o contraseña incorrecta"
+
+})
+
+}
+
+db.collection("ots").onSnapshot(snapshot=>{
+
+ots=[]
+
+snapshot.forEach(doc=>{
+
+ots.push({id:doc.id,...doc.data()})
+
+})
+
+renderKPIs()
+renderTablaConFiltro()
+
+})
+
+function iniciarOT(){
+
+let ot=document.getElementById("ot").value
+let placa=document.getElementById("placa").value.toUpperCase()
+let asesor=document.getElementById("asesor").value.toUpperCase()
+let tipo=document.getElementById("tipoOT").value
+
+if(!ot || !placa || !asesor || !tipo){
+
+alert("Completar todos los campos")
+return
+
+}
+
+let ahora=new Date()
+
+let nuevaOT={
+
+ot:ot,
+placa:placa,
+asesor:asesor,
+tipo:tipo,
+fecha:ahora.toLocaleDateString(),
+fechaISO:ahora.toISOString().split("T")[0],
+horaInicio:ahora.toLocaleTimeString(),
+horaFin:"",
+inicio:Date.now(),
+fin:null,
+tiempoTotal:"",
+estado:"transcurso"
+
+}
+
+db.collection("ots").add(nuevaOT)
+
+document.getElementById("ot").value=""
+document.getElementById("placa").value=""
+document.getElementById("asesor").value=""
+document.getElementById("tipoOT").value=""
+
+}
+
+function finalizarOT(index){
+
+let ahora=new Date()
+
+let fin=Date.now()
+
+let tiempoSeg=Math.floor((fin-ots[index].inicio)/1000)
+
+let min=Math.floor(tiempoSeg/60)
+let seg=tiempoSeg%60
+
+if(seg<10) seg="0"+seg
+
+let tiempo=min+":"+seg
+
+db.collection("ots").doc(ots[index].id).update({
+
+estado:"finalizado",
+horaFin:ahora.toLocaleTimeString(),
+tiempoTotal:tiempo,
+fin:fin
+
+})
+
+}
+
+function borrarOT(index){
+
+if(confirm("¿Deseas eliminar esta OT?")){
+
+db.collection("ots").doc(ots[index].id).delete()
+
+}
+
+}
+
+function calcularSemaforo(min){
+
+if(min<=10) return "🟢"
+if(min<=15) return "🟡"
+return "🔴"
+
+}
+
+function renderKPIs(){
+
+let hoy=new Date().toISOString().split("T")[0]
+
+let transcurso=0
+let finalizadas=0
+let fuera=0
+let suma=0
+let contador=0
+
+ots.forEach(ot=>{
+
+if(ot.estado=="transcurso" && ot.fechaISO==hoy){
+
+transcurso++
+
+}
+
+else if(ot.estado=="finalizado" && ot.fechaISO==hoy){
+
+finalizadas++
+
+let min=parseInt((ot.tiempoTotal||"0:00").split(":")[0])||0
+
+suma+=min
+contador++
+
+if(min>15) fuera++
+
+}
+
+})
+
+document.getElementById("kpiTranscurso").innerText=transcurso
+document.getElementById("kpiFinalizadas").innerText=finalizadas
+document.getElementById("kpiPromedio").innerText=contador?(suma/contador).toFixed(1)+" min":"0"
+document.getElementById("kpiFuera").innerText=fuera
+
+}
+
+function renderTablaConFiltro(){
+
+let tabla=document.getElementById("tablaOT")
+
+tabla.innerHTML=""
+
+let inicio=document.getElementById("tablaFechaInicio").value
+let fin=document.getElementById("tablaFechaFin").value
+
+ots.forEach((ot,index)=>{
+
+if(inicio && ot.fechaISO<inicio) return
+if(fin && ot.fechaISO>fin) return
+
+let tiempo="-"
+let minutos=0
+
+if(ot.estado=="transcurso"){
+
+let ahora=Date.now()
+
+let tiempoSeg=Math.floor((ahora-ot.inicio)/1000)
+
+let min=Math.floor(tiempoSeg/60)
+let seg=tiempoSeg%60
+
+if(seg<10) seg="0"+seg
+
+tiempo=min+":"+seg
+minutos=min
+
+}
+
+else{
+
+tiempo=ot.tiempoTotal||"-"
+
+minutos=parseInt(tiempo.split(":")[0])||0
+
+}
+
+let semaforo=calcularSemaforo(minutos)
+
+tabla.innerHTML+=`<tr>
+
+<td>${ot.ot||"-"}</td>
+<td>${ot.placa||"-"}</td>
+<td>${ot.asesor||"-"}</td>
+<td>${ot.tipo||"-"}</td>
+<td>${ot.fecha||"-"}</td>
+<td>${ot.horaInicio||"-"}</td>
+<td>${ot.horaFin||"-"}</td>
+<td>${tiempo}</td>
+<td class="semaforo">${semaforo}</td>
+<td>${ot.estado}</td>
+
+<td>${ot.estado=="transcurso"?`<button class="finalizar" onclick="finalizarOT(${index})">FINALIZAR</button>`:"-"}</td>
+
+<td><button style="background:#ff8800;color:white" onclick="borrarOT(${index})">🗑️</button></td>
+
+</tr>`
+
+})
+
+}
+
+setInterval(()=>{
+
+renderKPIs()
+renderTablaConFiltro()
+
+},1000)
+
+function exportarExcel(){
+
+let inicio=document.getElementById("exportFechaInicio").value
+let fin=document.getElementById("exportFechaFin").value
+
+let contenido="OT;Placa;Asesor;Tipo OT;Fecha;Hora Inicio;Hora Fin;Tiempo;Estado\n"
+
+ots.forEach(ot=>{
+
+if(inicio && ot.fechaISO<inicio) return
+if(fin && ot.fechaISO>fin) return
+
+contenido+=`${ot.ot||"-"};${ot.placa||"-"};${ot.asesor||"-"};${ot.tipo||"-"};${ot.fecha||"-"};${ot.horaInicio||"-"};${ot.horaFin||"-"};${ot.tiempoTotal||"-"};${ot.estado}\n`
+
+})
+
+let blob=new Blob([contenido],{type:"text/csv;charset=utf-8;"})
+
+let url=window.URL.createObjectURL(blob)
+
+let a=document.createElement("a")
+
+a.href=url
+a.download="control_ot.csv"
+
+a.click()
+
+}
+
+</script>
+
+</body>
+</html>
